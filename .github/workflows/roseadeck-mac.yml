@@ -1,0 +1,38 @@
+name: RoseaDeck macOS seulement
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  VERSION: "1.5.5"
+
+jobs:
+  build:
+    uses: ./.github/workflows/flutter-build.yml
+    secrets: inherit
+    with:
+      upload-artifact: true
+      upload-tag: "roseadeck"
+      macos-only: true
+
+  release:
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publier les installeurs RoseaDeck
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir out && cd out
+          gh release download roseadeck -R "$GITHUB_REPOSITORY"
+          for f in rustdesk*; do mv "$f" "RoseaDeck${f#rustdesk}"; done
+          ls -l
+          gh release delete "roseadeck-v$VERSION" --cleanup-tag -y -R "$GITHUB_REPOSITORY" || true
+          gh release create "roseadeck-v$VERSION" -R "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "RoseaDeck $VERSION" \
+            --notes "Installeurs RoseaDeck (serveur 136.0.66.40 intégré). Windows : .exe ; macOS : .dmg (Intel et Apple Silicon) ; Linux : .deb / .rpm." \
+            ./*
