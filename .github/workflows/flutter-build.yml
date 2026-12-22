@@ -1213,6 +1213,19 @@ jobs:
         with:
           name: ${{ matrix.job.target }}
 
+      - name: Build ffmpeg for the target, not the Intel host (RoseaDeck cross build)
+        if: ${{ matrix.job.cross-target != '' }}
+        run: |
+          python3 - <<'PY'
+          import json
+          d = json.load(open('vcpkg.json'))
+          for dep in d['dependencies']:
+              if isinstance(dep, dict) and dep.get('name') == 'ffmpeg' and dep.get('host'):
+                  dep['host'] = False
+          json.dump(d, open('vcpkg.json', 'w'), indent=2)
+          PY
+          grep -n -A2 '"ffmpeg"' vcpkg.json
+
       - name: Install vcpkg dependencies
         env:
           VCPKG_BINARY_SOURCES: ${{ steps.vcpkg-cache.outputs.binary-sources || 'clear' }}
